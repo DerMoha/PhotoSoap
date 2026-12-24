@@ -4,7 +4,7 @@ Use these answers in App Store Connect for PhotoSoap 1.0. They mirror the shippi
 
 ## Data collected
 
-Collection is enabled by default. Users can disable it during onboarding or in Settings, and the app remains fully functional. Existing opt-out choices are preserved.
+Collection is off until the user agrees during onboarding or enables it in Settings. The app remains fully functional either way.
 
 | App Store data type | Purpose | Linked to the user | Tracking |
 | --- | --- | --- | --- |
@@ -25,6 +25,6 @@ PhotoSoap does not collect or upload photos, videos, filenames, Photos asset ide
 ## Review checks
 
 - The App Store privacy answers must stay aligned with `PhotoSoap/PrivacyInfo.xcprivacy` and `PRIVACY.md`.
-- Mark both collected data types as optional because every user can decline during onboarding or disable analytics in Settings without losing functionality.
+- Mark both collected data types as optional because analytics stay off unless the user agrees during onboarding, and every user can disable them in Settings without losing functionality.
 - Do not declare Photos or Videos as collected: PhotoSoap processes them on-device and does not transmit them.
 - The privacy-policy URL is `https://dermoha.github.io/PhotoSoap/privacy.html`.

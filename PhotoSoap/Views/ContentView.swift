@@ -326,8 +326,10 @@ private struct QuickStartInfoView: View {
 
     @EnvironmentObject private var privacyCollectionService: PrivacyCollectionService
     @AppStorage("hasSeenQuickStartInfo") private var hasSeenQuickStartInfo = false
-    @State private var analyticsConsent: AnalyticsConsent? = .share
+    @State private var analyticsConsent: AnalyticsConsent?
     @State private var showsPrivacyPolicy = false
+
+    private static let analyticsCardID = "analyticsConsent"
 
     let showsFullIntro: Bool
     let onComplete: () -> Void
@@ -339,30 +341,35 @@ private struct QuickStartInfoView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if showsFullIntro {
-                    ScrollView {
-                        fullOnboardingContent
+            ScrollViewReader { proxy in
+                Group {
+                    if showsFullIntro {
+                        ScrollView {
+                            fullOnboardingContent
+                                .padding(20)
+                        }
+                    } else {
+                        analyticsConsentCard
                             .padding(20)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                     }
-                } else {
-                    analyticsConsentCard
-                        .padding(20)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 }
-            }
-            .background(backgroundGradient)
-            .safeAreaInset(edge: .bottom) {
-                if showsFullIntro {
-                    Button(String(localized: "onboarding.cta", table: "LocalizableOnboarding")) {
-                        completeOnboarding()
+                .background(backgroundGradient)
+                .safeAreaInset(edge: .bottom) {
+                    if showsFullIntro {
+                        Button(String(localized: "onboarding.cta", table: "LocalizableOnboarding")) {
+                            guard analyticsConsent != nil else {
+                                withAnimation { proxy.scrollTo(Self.analyticsCardID, anchor: .center) }
+                                return
+                            }
+                            completeOnboarding()
+                        }
+                        .modifier(NativeGlassButtonStyle(isProminent: true))
+                        .controlSize(.large)
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .background(.ultraThinMaterial)
                     }
-                    .modifier(NativeGlassButtonStyle(isProminent: true))
-                    .controlSize(.large)
-                    .disabled(analyticsConsent == nil)
-                    .padding()
-                    .frame(maxWidth: .infinity)
-                    .background(.ultraThinMaterial)
                 }
             }
         }
@@ -398,6 +405,7 @@ private struct QuickStartInfoView: View {
             }
 
             analyticsConsentCard
+                .id(Self.analyticsCardID)
         }
     }
 
@@ -415,10 +423,10 @@ private struct QuickStartInfoView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(String(localized: "onboarding.analytics.title", defaultValue: "Build the PhotoSoap community", table: "LocalizableOnboarding"))
+                    Text(String(localized: "onboarding.analytics.title", defaultValue: "Help count the cleanup", table: "LocalizableOnboarding"))
                         .font(.headline)
 
-                    Text(String(localized: "onboarding.analytics.description", defaultValue: "Community totals are shared by default. You can turn this off here or anytime in Settings.", table: "LocalizableOnboarding"))
+                    Text(String(localized: "onboarding.analytics.description", defaultValue: "PhotoSoap keeps a public tally of how many items were deleted and how much space was freed. Want to add yours?", table: "LocalizableOnboarding"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -431,13 +439,13 @@ private struct QuickStartInfoView: View {
 
             VStack(spacing: 10) {
                 analyticsChoiceButton(
-                    title: String(localized: "onboarding.analytics.share", defaultValue: "Share community totals", table: "LocalizableOnboarding"),
+                    title: String(localized: "onboarding.analytics.share", defaultValue: "Yes, count mine", table: "LocalizableOnboarding"),
                     systemImage: "chart.bar.fill",
                     choice: .share
                 )
 
                 analyticsChoiceButton(
-                    title: String(localized: "onboarding.analytics.decline", defaultValue: "Not now", table: "LocalizableOnboarding"),
+                    title: String(localized: "onboarding.analytics.decline", defaultValue: "No, thanks", table: "LocalizableOnboarding"),
                     systemImage: "hand.raised",
                     choice: .doNotShare
                 )
@@ -498,17 +506,18 @@ private struct QuickStartInfoView: View {
                       ? (isSelected ? "checkmark.circle.fill" : "circle")
                       : "arrow.right")
             }
-            .foregroundStyle(choice == .share ? Color.white : Color.primary)
+            .foregroundStyle(isSelected ? Color.white : Color.primary)
             .padding(.horizontal, 16)
             .padding(.vertical, 13)
-            .background(choice == .share ? Color.blue : Color(.tertiarySystemGroupedBackground))
+            .background(isSelected ? Color.blue : Color(.tertiarySystemGroupedBackground))
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(choice == .share ? Color.blue : Color(.separator).opacity(0.25), lineWidth: 1)
+                    .stroke(isSelected ? Color.blue : Color(.separator).opacity(0.25), lineWidth: 1)
             }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func handleAnalyticsChoice(_ choice: AnalyticsConsent) {

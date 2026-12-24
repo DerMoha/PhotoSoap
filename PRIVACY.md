@@ -1,6 +1,6 @@
 # PhotoSoap Privacy Policy
 
-Last updated: July 29, 2026
+Last updated: December 24, 2026
 
 PhotoSoap helps you review your photo library on your device. It is designed to avoid collecting photo or video contents.
 
@@ -16,7 +16,7 @@ PhotoSoap stores app preferences and review progress locally, including settings
 
 ## Optional Usage Analytics
 
-PhotoSoap shares aggregate product interaction metrics by default to help build public community totals and improve the app. You can turn collection off during onboarding or anytime in Settings without losing any app functionality. Existing opt-out choices are preserved.
+PhotoSoap shares aggregate product interaction metrics only if you agree during onboarding or turn them on in Settings. They help build public community totals and improve the app. You can turn collection off anytime in Settings without losing any app functionality.
 
 The optional analytics payload can include:
 
