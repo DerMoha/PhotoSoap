@@ -35,32 +35,32 @@
     },
     "onboarding.analytics.decline" : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht jetzt"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not now"
+            "value" : "No, thanks"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nein, danke"
           }
         }
       }
     },
     "onboarding.analytics.description" : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Community-Gesamtzahlen werden standardmäßig geteilt. Du kannst dies hier oder jederzeit in den Einstellungen ausschalten."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community totals are shared by default. You can turn this off here or anytime in Settings."
+            "value" : "PhotoSoap keeps a public tally of how many items were deleted and how much space was freed. Want to add yours?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PhotoSoap zählt öffentlich mit, wie viele Medien gelöscht und wie viel Speicher freigegeben wurde. Möchtest du deine Zahlen beisteuern?"
           }
         }
       }
@@ -115,32 +115,32 @@
     },
     "onboarding.analytics.share" : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Community-Gesamtzahlen teilen"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share community totals"
+            "value" : "Yes, count mine"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja, zähl mich mit"
           }
         }
       }
     },
     "onboarding.analytics.title" : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Baue die PhotoSoap-Community mit auf"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Build the PhotoSoap community"
+            "value" : "Help count the cleanup"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zähl beim Aufräumen mit"
           }
         }
       }

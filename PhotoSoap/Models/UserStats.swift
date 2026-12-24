@@ -95,7 +95,7 @@ class UserStats {
         updateDayTracking()
     }
 
-    func decrementQueuedReview(mediaType: ReviewMediaType = .photo) {
+    func decrementQueuedReview(mediaType: ReviewMediaType = .photo, reviewedAt: Date = Date()) {
         migrateLegacyMediaStatsIfNeeded()
         totalReviewed = max(0, totalReviewed - 1)
 
@@ -109,11 +109,13 @@ class UserStats {
         currentStreak = max(0, currentStreak - 1)
         sessionReviewCount = max(0, sessionReviewCount - 1)
 
-        if let todayDate, Calendar.current.isDateInToday(todayDate) {
+        let calendar = Calendar.current
+        if let todayDate, calendar.isDateInToday(todayDate), calendar.isDateInToday(reviewedAt) {
             todayReviewCount = max(0, todayReviewCount - 1)
             if todayReviewCount == 0 {
-                self.todayDate = nil
                 dayStreak = max(0, dayStreak - 1)
+                // Keep the streak anchored to yesterday so today's next review continues it.
+                self.todayDate = dayStreak > 0 ? calendar.date(byAdding: .day, value: -1, to: Date()) : nil
             }
         }
     }

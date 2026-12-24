@@ -74,405 +74,111 @@ function Phone({
   );
 }
 
-// ─── Caption component ────────────────────────────────────────────────────────
-function Caption({
-  label,
+// ─── Slide layout ─────────────────────────────────────────────────────────────
+// One flat colour, one plain sentence, one real screen. Keep decoration out.
+function Slide({
   lines,
-  labelColor = "#007AFF",
-  headlineColor = "#1C1C1E",
-  canvasW = W,
-  align = "left",
-}: {
-  label: string;
-  lines: string[];
-  labelColor?: string;
-  headlineColor?: string;
-  canvasW?: number;
-  align?: "left" | "center";
-}) {
-  const sf = canvasW / W;
-  return (
-    <div style={{ textAlign: align }}>
-      <div
-        style={{
-          fontSize: canvasW * 0.028,
-          fontWeight: 600,
-          letterSpacing: "0.12em",
-          textTransform: "uppercase" as const,
-          color: labelColor,
-          marginBottom: canvasW * 0.022,
-          fontFamily: "-apple-system, 'SF Pro Display', sans-serif",
-        }}
-      >
-        {label}
-      </div>
-      <div
-        style={{
-          fontFamily: "-apple-system, 'SF Pro Display', sans-serif",
-          fontWeight: 700,
-          lineHeight: 1.0,
-          color: headlineColor,
-        }}
-      >
-        {lines.map((line, i) => (
-          <div key={i} style={{ fontSize: canvasW * 0.094 * sf, lineHeight: 1.0 }}>
-            {line}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ─── Decorative blob ──────────────────────────────────────────────────────────
-function Blob({
+  src,
+  alt,
+  background,
   color,
-  style,
+  canvasW = W,
 }: {
+  lines: string[];
+  src: string;
+  alt: string;
+  background: string;
   color: string;
-  style?: React.CSSProperties;
+  canvasW?: number;
 }) {
   return (
     <div
       style={{
-        position: "absolute",
-        borderRadius: "50%",
-        background: `radial-gradient(circle, ${color} 0%, transparent 70%)`,
-        pointerEvents: "none",
-        ...style,
+        width: canvasW,
+        height: (canvasW / W) * H,
+        background,
+        position: "relative",
+        overflow: "hidden",
       }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          top: canvasW * 0.105,
+          left: 0,
+          right: 0,
+          textAlign: "center",
+          color,
+          fontFamily: "'SF Pro Rounded', ui-rounded, system-ui, sans-serif",
+          fontSize: canvasW * 0.098,
+          fontWeight: 700,
+          letterSpacing: "-0.02em",
+          lineHeight: 1.08,
+        }}
+      >
+        {lines.map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+      </div>
+
+      <Phone
+        src={src}
+        alt={alt}
+        style={{ position: "absolute", width: canvasW * 0.82, top: canvasW * 0.42, left: canvasW * 0.09 }}
+      />
+    </div>
+  );
+}
+
+function Slide1({ canvasW }: { canvasW?: number }) {
+  return (
+    <Slide
+      lines={["Your camera roll", "needs a wash."]}
+      src="/screenshots/review.png"
+      alt="PhotoSoap review screen"
+      background="#4C82FB"
+      color="#FFFFFF"
+      canvasW={canvasW}
     />
   );
 }
 
-// ─── Slide 1: Hero ────────────────────────────────────────────────────────────
-// "Clean your camera roll." — warm cream, centered phone with app icon badge
-function Slide1({ canvasW = W }: { canvasW?: number }) {
-  const h = (canvasW / W) * H;
-  const sf = canvasW / W;
+function Slide2({ canvasW }: { canvasW?: number }) {
   return (
-    <div
-      style={{
-        width: canvasW,
-        height: h,
-        background: "linear-gradient(155deg, #FAF8F5 0%, #EEE7DA 100%)",
-        position: "relative",
-        overflow: "hidden",
-        fontFamily: "-apple-system, 'SF Pro Display', sans-serif",
-      }}
-    >
-      <Blob
-        color="rgba(0,122,255,0.09)"
-        style={{ top: "-12%", left: "-18%", width: "75%", height: "55%" }}
-      />
-      <Blob
-        color="rgba(0,122,255,0.05)"
-        style={{ bottom: "8%", right: "-12%", width: "60%", height: "42%" }}
-      />
-
-      {/* Caption */}
-      <div style={{ position: "absolute", top: canvasW * 0.115, left: canvasW * 0.088 }}>
-        <Caption
-          label="Photo Cleaner"
-          lines={["Clean your", "camera roll."]}
-          canvasW={canvasW}
-        />
-      </div>
-
-      {/* App icon */}
-      <div
-        style={{
-          position: "absolute",
-          top: canvasW * 0.088,
-          right: canvasW * 0.088,
-          width: canvasW * 0.15,
-          height: canvasW * 0.15,
-          borderRadius: canvasW * 0.030,
-          overflow: "hidden",
-          boxShadow: `0 ${sf * 8}px ${sf * 28}px rgba(0,0,0,0.18)`,
-        }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/app-icon.png"
-          alt="PhotoSoap"
-          style={{ width: "100%", height: "100%" }}
-          draggable={false}
-        />
-      </div>
-
-      {/* Centered phone */}
-      <Phone
-        src="/screenshots/review.png"
-        alt="PhotoSoap review screen"
-        style={{
-          position: "absolute",
-          width: canvasW * 0.83,
-          bottom: 0,
-          left: "50%",
-          transform: "translateX(-50%) translateY(20%)",
-        }}
-      />
-    </div>
+    <Slide
+      lines={["Left to delete.", "Right to keep."]}
+      src="/screenshots/delete.png"
+      alt="Swiping a photo left to delete it"
+      background="#F6E7D3"
+      color="#2B2118"
+      canvasW={canvasW}
+    />
   );
 }
 
-// ─── Slide 2: Swipe mechanic ──────────────────────────────────────────────────
-// "Keep. Delete. Swipe." — cool-white bg, two phones layered
-function Slide2({ canvasW = W }: { canvasW?: number }) {
-  const h = (canvasW / W) * H;
+function Slide3({ canvasW }: { canvasW?: number }) {
   return (
-    <div
-      style={{
-        width: canvasW,
-        height: h,
-        background: "linear-gradient(160deg, #F2F6FF 0%, #EBF1FF 55%, #E6EDF8 100%)",
-        position: "relative",
-        overflow: "hidden",
-        fontFamily: "-apple-system, 'SF Pro Display', sans-serif",
-      }}
-    >
-      <Blob
-        color="rgba(52,199,89,0.13)"
-        style={{ top: "28%", right: "-8%", width: "55%", height: "42%" }}
-      />
-      <Blob
-        color="rgba(255,59,48,0.09)"
-        style={{ top: "32%", left: "-12%", width: "52%", height: "38%" }}
-      />
-      <Blob
-        color="rgba(0,122,255,0.07)"
-        style={{ top: "-8%", left: "20%", width: "60%", height: "40%" }}
-      />
-
-      {/* Caption */}
-      <div style={{ position: "absolute", top: canvasW * 0.1, left: canvasW * 0.088 }}>
-        <Caption
-          label="Instant Decisions"
-          lines={["Keep.", "Delete.", "Swipe."]}
-          canvasW={canvasW}
-        />
-      </div>
-
-      {/* Back phone: delete (left, rotated, dimmed) */}
-      <Phone
-        src="/screenshots/delete.png"
-        alt="Delete gesture"
-        style={{
-          position: "absolute",
-          width: canvasW * 0.63,
-          bottom: 0,
-          left: "-6%",
-          transform: "rotate(-5deg) translateY(17%)",
-          opacity: 0.5,
-        }}
-      />
-
-      {/* Front phone: keep (right) */}
-      <Phone
-        src="/screenshots/keep.png"
-        alt="Keep gesture"
-        style={{
-          position: "absolute",
-          width: canvasW * 0.80,
-          bottom: 0,
-          right: "-5%",
-          transform: "translateY(18%)",
-        }}
-      />
-    </div>
+    <Slide
+      lines={["Ten a day", "is plenty."]}
+      src="/screenshots/streak.png"
+      alt="Daily goal in the review screen"
+      background="#1F3B2C"
+      color="#F3F1E4"
+      canvasW={canvasW}
+    />
   );
 }
 
-// ─── Slide 3: Daily Goals (dark contrast) ─────────────────────────────────────
-// "Ten a day. Every day." — dark navy, orange fire accent
-function Slide3({ canvasW = W }: { canvasW?: number }) {
-  const h = (canvasW / W) * H;
+function Slide4({ canvasW }: { canvasW?: number }) {
   return (
-    <div
-      style={{
-        width: canvasW,
-        height: h,
-        background: "linear-gradient(160deg, #0A0F1E 0%, #0F1728 60%, #121D35 100%)",
-        position: "relative",
-        overflow: "hidden",
-        fontFamily: "-apple-system, 'SF Pro Display', sans-serif",
-      }}
-    >
-      <Blob
-        color="rgba(255,149,0,0.18)"
-        style={{ top: "-8%", right: "-8%", width: "72%", height: "52%" }}
-      />
-      <Blob
-        color="rgba(0,122,255,0.12)"
-        style={{ bottom: "5%", left: "-14%", width: "65%", height: "44%" }}
-      />
-
-      {/* Decorative fire dot */}
-      <div
-        style={{
-          position: "absolute",
-          top: canvasW * 0.08,
-          right: canvasW * 0.09,
-          fontSize: canvasW * 0.12,
-          opacity: 0.22,
-          lineHeight: 1,
-        }}
-      >
-        🔥
-      </div>
-
-      {/* Caption */}
-      <div style={{ position: "absolute", top: canvasW * 0.115, left: canvasW * 0.088 }}>
-        <Caption
-          label="Daily Goals"
-          lines={["Ten a day.", "Every day."]}
-          labelColor="#FF9500"
-          headlineColor="#FFFFFF"
-          canvasW={canvasW}
-        />
-      </div>
-
-      {/* Centered phone */}
-      <Phone
-        src="/screenshots/streak.png"
-        alt="Streak and goal screen"
-        style={{
-          position: "absolute",
-          width: canvasW * 0.83,
-          bottom: 0,
-          left: "50%",
-          transform: "translateX(-50%) translateY(20%)",
-        }}
-      />
-    </div>
-  );
-}
-
-// ─── Slide 4: Build a Streak ──────────────────────────────────────────────────
-// "Build a habit. Keep it going." — warm peach, streak motif
-function Slide4({ canvasW = W }: { canvasW?: number }) {
-  const h = (canvasW / W) * H;
-  const sf = canvasW / W;
-  return (
-    <div
-      style={{
-        width: canvasW,
-        height: h,
-        background: "linear-gradient(150deg, #FFF9F4 0%, #FFF0E2 50%, #FDEBD5 100%)",
-        position: "relative",
-        overflow: "hidden",
-        fontFamily: "-apple-system, 'SF Pro Display', sans-serif",
-      }}
-    >
-      <Blob
-        color="rgba(255,149,0,0.12)"
-        style={{ top: "-10%", left: "-8%", width: "68%", height: "52%" }}
-      />
-      <Blob
-        color="rgba(0,122,255,0.07)"
-        style={{ bottom: "18%", right: "-10%", width: "58%", height: "42%" }}
-      />
-
-      {/* Subtle streak badge */}
-      <div
-        style={{
-          position: "absolute",
-          top: canvasW * 0.088,
-          right: canvasW * 0.088,
-          background: "rgba(255,149,0,0.12)",
-          borderRadius: canvasW * 0.04,
-          padding: `${sf * 14}px ${sf * 22}px`,
-          display: "flex",
-          alignItems: "center",
-          gap: sf * 8,
-        }}
-      >
-        <span style={{ fontSize: canvasW * 0.055 }}>🔥</span>
-        <span
-          style={{
-            fontSize: canvasW * 0.048,
-            fontWeight: 700,
-            color: "#FF6B00",
-            fontFamily: "-apple-system, 'SF Pro Display', sans-serif",
-          }}
-        >
-          Streak
-        </span>
-      </div>
-
-      {/* Caption */}
-      <div style={{ position: "absolute", top: canvasW * 0.115, left: canvasW * 0.088 }}>
-        <Caption
-          label="Build a Streak"
-          lines={["Build a habit.", "Keep it going."]}
-          labelColor="#FF9500"
-          canvasW={canvasW}
-        />
-      </div>
-
-      {/* Centered phone */}
-      <Phone
-        src="/screenshots/review.png"
-        alt="Review screen with streak counter"
-        style={{
-          position: "absolute",
-          width: canvasW * 0.83,
-          bottom: 0,
-          left: "50%",
-          transform: "translateX(-50%) translateY(20%)",
-        }}
-      />
-    </div>
-  );
-}
-
-// ─── Slide 5: Stats / Impact ──────────────────────────────────────────────────
-// "See your impact." — cool-warm light bg, stats screen centered
-function Slide5({ canvasW = W }: { canvasW?: number }) {
-  const h = (canvasW / W) * H;
-  return (
-    <div
-      style={{
-        width: canvasW,
-        height: h,
-        background: "linear-gradient(155deg, #F4F8FF 0%, #EBF2FF 50%, #E6EDF8 100%)",
-        position: "relative",
-        overflow: "hidden",
-        fontFamily: "-apple-system, 'SF Pro Display', sans-serif",
-      }}
-    >
-      <Blob
-        color="rgba(0,122,255,0.1)"
-        style={{ top: "-10%", right: "-10%", width: "68%", height: "50%" }}
-      />
-      <Blob
-        color="rgba(52,199,89,0.08)"
-        style={{ bottom: "10%", left: "-8%", width: "55%", height: "40%" }}
-      />
-
-      {/* Caption */}
-      <div style={{ position: "absolute", top: canvasW * 0.115, left: canvasW * 0.088 }}>
-        <Caption
-          label="Your Impact"
-          lines={["See what", "you've freed."]}
-          canvasW={canvasW}
-        />
-      </div>
-
-      {/* Centered phone */}
-      <Phone
-        src="/screenshots/stats.jpg"
-        alt="Statistics screen"
-        style={{
-          position: "absolute",
-          width: canvasW * 0.83,
-          bottom: 0,
-          left: "50%",
-          transform: "translateX(-50%) translateY(20%)",
-        }}
-      />
-    </div>
+    <Slide
+      lines={["See how much", "you got rid of."]}
+      src="/screenshots/stats.png"
+      alt="Statistics screen"
+      background="#CFE0FF"
+      color="#14264D"
+      canvasW={canvasW}
+    />
   );
 }
 
@@ -481,8 +187,7 @@ const SLIDES = [
   { id: "slide1", label: "Hero", Component: Slide1 },
   { id: "slide2", label: "Swipe", Component: Slide2 },
   { id: "slide3", label: "Goals", Component: Slide3 },
-  { id: "slide4", label: "Streak", Component: Slide4 },
-  { id: "slide5", label: "Stats", Component: Slide5 },
+  { id: "slide4", label: "Stats", Component: Slide4 },
 ] as const;
 
 // ─── Preview card ─────────────────────────────────────────────────────────────
@@ -579,6 +284,13 @@ export default function ScreenshotsPage() {
 
   const selectedSize = SIZES[sizeIdx];
 
+  // ?slide=1 renders a single slide at full size for headless capture.
+  const [soloIdx, setSoloIdx] = useState<number | null>(null);
+  useEffect(() => {
+    const slide = Number(new URLSearchParams(window.location.search).get("slide"));
+    if (slide >= 1 && slide <= SLIDES.length) setSoloIdx(slide - 1);
+  }, []);
+
   const exportAll = useCallback(async () => {
     setExporting(true);
     for (let i = 0; i < SLIDES.length; i++) {
@@ -631,6 +343,11 @@ export default function ScreenshotsPage() {
     }
     setExporting(false);
   }, [selectedSize]);
+
+  if (soloIdx !== null) {
+    const Solo = SLIDES[soloIdx].Component;
+    return <Solo canvasW={W} />;
+  }
 
   return (
     <div

@@ -7,6 +7,7 @@ struct Photo: Identifiable {
     let asset: PHAsset
     var image: UIImage?
     var fileSize: Int64
+    var isPreviewDegraded: Bool
 
     // MARK: - Cached Formatters (expensive to create)
     
@@ -99,11 +100,12 @@ struct Photo: Identifiable {
         return String(format: "%d:%02d", minutes, seconds)
     }
 
-    init(asset: PHAsset, image: UIImage? = nil, fileSize: Int64 = 0) {
+    init(asset: PHAsset, image: UIImage? = nil, fileSize: Int64 = 0, isPreviewDegraded: Bool = false) {
         self.id = asset.localIdentifier
         self.asset = asset
         self.image = image
         self.fileSize = fileSize
+        self.isPreviewDegraded = isPreviewDegraded
     }
 }
 

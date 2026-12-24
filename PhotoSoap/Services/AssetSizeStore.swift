@@ -10,6 +10,7 @@ final class AssetSizeStore {
     private let defaults: UserDefaults
     private let key = "originalAssetSizes.v1"
     private var entries: [String: Entry]
+    private var hasUnsavedChanges = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -25,15 +26,19 @@ final class AssetSizeStore {
     func set(_ bytes: Int64, for id: String, modificationDate: Date?) {
         guard bytes > 0 else { return }
         entries[id] = Entry(modificationDate: modificationDate, bytes: bytes)
+        hasUnsavedChanges = true
     }
 
     func invalidate(_ ids: [String]) {
-        for id in ids { entries.removeValue(forKey: id) }
+        for id in ids where entries.removeValue(forKey: id) != nil {
+            hasUnsavedChanges = true
+        }
         persist()
     }
 
     func persist() {
-        guard let data = try? JSONEncoder().encode(entries) else { return }
+        guard hasUnsavedChanges, let data = try? JSONEncoder().encode(entries) else { return }
         defaults.set(data, forKey: key)
+        hasUnsavedChanges = false
     }
 }

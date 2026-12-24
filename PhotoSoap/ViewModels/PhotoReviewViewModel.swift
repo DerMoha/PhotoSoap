@@ -22,6 +22,8 @@ final class PhotoReviewViewModel: ObservableObject {
     @Published var error: String?
     @Published var isShowingError = false
     @Published var noMorePhotos = false
+    @Published private(set) var isLoadFailed = false
+    @Published private(set) var reviewedCount = 0
     @Published var cardOffset: CGSize = .zero
     @Published var cardRotation: Double = 0
     @Published var swipeProgress: CGFloat = 0
@@ -83,6 +85,8 @@ final class PhotoReviewViewModel: ObservableObject {
     private var hasRestoredPendingDeletionQueue = false
     private var pendingDeleteBatchAction: PendingDeleteBatchAction?
     private var preloadTask: Task<Void, Never>?
+    private var loadTask: Task<Void, Never>?
+    private var hasStartedReview = false
 
     init(
         photoLibraryService: PhotoLibraryService,
@@ -218,39 +222,98 @@ final class PhotoReviewViewModel: ObservableObject {
         knownUnreviewedIDs.removeAll()
         photoLibraryService.setSessionReviewedIDs(Set<String>())
 
-        Task {
-            await loadInitialPhoto()
+        reload()
+    }
+
+    /// Loads the first item once; returning to the tab keeps the current item and undo history.
+    func startReviewIfNeeded() {
+        guard hasStartedReview else {
+            hasStartedReview = true
+            reload()
+            return
+        }
+        resumeReviewIfNeeded()
+    }
+
+    func resumeReviewIfNeeded() {
+        guard currentPhoto == nil, !isLoading else { return }
+
+        photoLibraryService.resetAssetCursor()
+        continueLoading()
+    }
+
+    func retryLoading() {
+        guard !isLoading else { return }
+        continueLoading()
+    }
+
+    private func reload() {
+        loadTask?.cancel()
+        loadTask = Task { await loadInitialPhoto() }
+    }
+
+    private func continueLoading() {
+        cancelPreload()
+        loadTask?.cancel()
+        isLoading = true
+        noMorePhotos = false
+        loadTask = Task {
+            await showNextPhoto()
+            guard !Task.isCancelled else { return }
+            isLoading = false
         }
     }
 
     func loadInitialPhoto() async {
         undoHistory.removeAll()
-        preloadTask?.cancel()
-        preloadTask = nil
+        cancelPreload()
         isLoading = true
         error = nil
         noMorePhotos = false
+        isLoadFailed = false
         currentPhoto = nil
-        nextPhoto = nil
         cycleKeptCount = 0
         cycleDeletedCount = 0
-        persistedReviewedIDs.removeAll()
         knownUnreviewedIDs.removeAll()
 
         do {
-            photoLibraryService.setSessionReviewedIDs(Set<String>())
-
-            if let photo = try await nextAvailablePhoto(excluding: pendingDeletionIDs) {
-                currentPhoto = photo
-                startPreloadingNextPhoto()
-            } else {
-                noMorePhotos = true
-            }
+            // Know every reviewed item up front so none of them has to be loaded first.
+            persistedReviewedIDs = try modelContext.map { try reviewAccountingService.reviewedPhotoIDs(context: $0) } ?? []
+            photoLibraryService.setSessionReviewedIDs(persistedReviewedIDs)
+            await showNextPhoto()
         } catch {
             presentError(error.localizedDescription)
         }
 
+        guard !Task.isCancelled else { return }
         isLoading = false
+    }
+
+    private func showNextPhoto() async {
+        isLoadFailed = false
+
+        do {
+            let photo = try await nextAvailablePhoto(excluding: pendingDeletionIDs)
+            guard !Task.isCancelled else { return }
+
+            currentPhoto = photo
+            if photo != nil {
+                startPreloadingNextPhoto()
+            } else {
+                reviewedCount = photoLibraryService.reviewedAssetCount(in: persistedReviewedIDs)
+                noMorePhotos = true
+            }
+        } catch {
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            currentPhoto = nil
+            isLoadFailed = true
+        }
+    }
+
+    private func cancelPreload() {
+        preloadTask?.cancel()
+        preloadTask = nil
+        nextPhoto = nil
     }
 
     func applyFilter(_ filter: PhotoFilter) {
@@ -262,9 +325,7 @@ final class PhotoReviewViewModel: ObservableObject {
         noMorePhotos = false
         privacyCollectionService.track(.filterApplied(filter, mediaKind: currentMediaKind))
 
-        Task {
-            await loadInitialPhoto()
-        }
+        reload()
     }
 
     func applyMediaKind(_ mediaKind: ReviewMediaKind) {
@@ -279,9 +340,7 @@ final class PhotoReviewViewModel: ObservableObject {
         noMorePhotos = false
         privacyCollectionService.track(.filterApplied(currentFilter, mediaKind: mediaKind))
 
-        Task {
-            await loadInitialPhoto()
-        }
+        reload()
     }
 
     func applyFavoriteVisibility(hidesFavorites: Bool) {
@@ -291,9 +350,7 @@ final class PhotoReviewViewModel: ObservableObject {
         nextPhoto = nil
         noMorePhotos = false
 
-        Task {
-            await loadInitialPhoto()
-        }
+        reload()
     }
 
     func applySortOrder(_ order: ReviewSortOrder) {
@@ -303,9 +360,7 @@ final class PhotoReviewViewModel: ObservableObject {
         nextPhoto = nil
         noMorePhotos = false
 
-        Task {
-            await loadInitialPhoto()
-        }
+        reload()
     }
 
     func handleDragGesture(_ value: DragGesture.Value) {
@@ -427,9 +482,7 @@ final class PhotoReviewViewModel: ObservableObject {
         photoLibraryService.refreshLibrary()
         noMorePhotos = false
 
-        Task {
-            await loadInitialPhoto()
-        }
+        reload()
     }
 
     func handleLibraryRevisionChange() {
@@ -684,9 +737,10 @@ final class PhotoReviewViewModel: ObservableObject {
             syncPendingDeletionItems()
         }
 
-        preloadTask?.cancel()
-        preloadTask = nil
-        nextPhoto = nil
+        loadTask?.cancel()
+        isLoading = false
+        isLoadFailed = false
+        cancelPreload()
         photoLibraryService.resetAssetCursor()
         currentPhoto = review.photo
         noMorePhotos = false
@@ -704,9 +758,7 @@ final class PhotoReviewViewModel: ObservableObject {
         syncPendingDeletionItems()
         hapticsService.impact(.light)
 
-        if noMorePhotos || currentPhoto == nil {
-            Task { await reloadPhotoAfterQueueChange() }
-        }
+        resumeReviewIfNeeded()
     }
 
     func requestRemoveFromQueue(_ item: PendingDeletionItem) {
@@ -726,9 +778,7 @@ final class PhotoReviewViewModel: ObservableObject {
         photoPendingQueueRemoval = nil
         hapticsService.impact(.light)
 
-        if noMorePhotos || currentPhoto == nil {
-            Task { await reloadPhotoAfterQueueChange() }
-        }
+        resumeReviewIfNeeded()
     }
 
     func dismissRemoveFromQueueConfirmation() {
@@ -750,9 +800,7 @@ final class PhotoReviewViewModel: ObservableObject {
         isShowingClearQueueConfirmation = false
         hapticsService.impact(.medium)
 
-        if noMorePhotos || currentPhoto == nil {
-            Task { await reloadPhotoAfterQueueChange() }
-        }
+        resumeReviewIfNeeded()
     }
 
     func dismissClearQueueConfirmation() {
@@ -1049,12 +1097,8 @@ final class PhotoReviewViewModel: ObservableObject {
     }
 
     private func loadNextPhoto() async {
-        if let photo = try? await nextAvailablePhoto(excluding: pendingDeletionIDs) {
-            currentPhoto = photo
-            startPreloadingNextPhoto()
-        } else {
-            currentPhoto = nil
-            noMorePhotos = true
+        await showNextPhoto()
+        if noMorePhotos {
             privacyCollectionService.track(.reviewBatchCompleted(filter: currentFilter, mediaKind: currentMediaKind))
         }
     }
@@ -1065,21 +1109,6 @@ final class PhotoReviewViewModel: ObservableObject {
         swipeProgress = 0
         swipeDirection = nil
         feedbackController.resetSwipeFeedback()
-    }
-
-    private func reloadPhotoAfterQueueChange() async {
-        preloadTask?.cancel()
-        preloadTask = nil
-        nextPhoto = nil
-        noMorePhotos = false
-        photoLibraryService.resetAssetCursor()
-
-        if let photo = try? await nextAvailablePhoto(excluding: pendingDeletionIDs) {
-            currentPhoto = photo
-            startPreloadingNextPhoto()
-        } else {
-            noMorePhotos = true
-        }
     }
 
     private func performPendingDeleteBatchAction(_ action: PendingDeleteBatchAction) {

@@ -21,7 +21,6 @@ enum DailyChallengeType: String, CaseIterable {
 protocol DailyChallengeStats {
     var dailyChallengeProgress: Int { get }
     var dailyChallengeTarget: Int { get }
-    var currentStreak: Int { get }
 }
 
 struct DailyChallenge: Identifiable {
@@ -99,12 +98,8 @@ struct DailyChallenge: Identifiable {
 
     func progress(from stats: DailyChallengeStats) -> Int {
         switch type {
-        case .review:
+        case .review, .delete, .streak:
             return stats.dailyChallengeProgress
-        case .delete:
-            return stats.dailyChallengeProgress
-        case .streak:
-            return stats.currentStreak
         }
     }
 

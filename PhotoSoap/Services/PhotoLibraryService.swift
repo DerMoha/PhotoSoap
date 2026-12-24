@@ -13,6 +13,7 @@ enum PhotoLibraryError: Error, LocalizedError {
     case noPhotosAvailable
     case deletionFailed
     case loadingFailed
+    case itemsUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -26,6 +27,8 @@ enum PhotoLibraryError: Error, LocalizedError {
             return String(localized: "error.deletionFailed", defaultValue: "Failed to delete the item.", table: "LocalizableShared")
         case .loadingFailed:
             return String(localized: "error.loadingFailed", defaultValue: "Failed to load item.", table: "LocalizableShared")
+        case .itemsUnavailable:
+            return String(localized: "error.itemsUnavailable", defaultValue: "Some items couldn't be loaded. Check your connection and try again.", table: "LocalizableShared")
         }
     }
 }
@@ -56,9 +59,11 @@ struct FilterData {
 // MARK: - Constants
 
 private enum Constants {
-    static let sessionReviewedIDsLimit = 10000
     static let maxPreviewDimension: CGFloat = 800
     static let maxZoomPreviewDimension: CGFloat = 2800
+    static let fullQualityWait: TimeInterval = 3
+    static let previewTimeout: TimeInterval = 10
+    static let maxConsecutiveLoadFailures = 3
     static let cachingThumbnailSize = CGSize(width: 400, height: 400)
 }
 
@@ -160,6 +165,7 @@ class PhotoLibraryService: NSObject, ObservableObject, PHPhotoLibraryChangeObser
     ]
 
     private var sessionReviewedIDs: Set<String> = []
+    private var unavailableAssetIDs: Set<String> = []
     private let assetSizeStore = AssetSizeStore()
     private var cachedPreloadPhotos: [Photo] = []
     private var isObservingPhotoLibrary = false
@@ -178,15 +184,11 @@ class PhotoLibraryService: NSObject, ObservableObject, PHPhotoLibraryChangeObser
 
     func setSessionReviewedIDs(_ ids: Set<String>) {
         sessionReviewedIDs = ids
+        unavailableAssetIDs.removeAll()
         resetAssetCursor()
     }
 
     func markReviewed(_ id: String) {
-        if sessionReviewedIDs.count >= Constants.sessionReviewedIDsLimit {
-            let excessCount = Constants.sessionReviewedIDsLimit / 2
-            let toRemove = Array(sessionReviewedIDs.prefix(excessCount))
-            toRemove.forEach { sessionReviewedIDs.remove($0) }
-        }
         sessionReviewedIDs.insert(id)
     }
 
@@ -196,6 +198,16 @@ class PhotoLibraryService: NSObject, ObservableObject, PHPhotoLibraryChangeObser
 
     func isReviewed(_ id: String) -> Bool {
         sessionReviewedIDs.contains(id)
+    }
+
+    /// Counts reviewed items inside the active filter.
+    func reviewedAssetCount(in reviewedIDs: Set<String>) -> Int {
+        ensureAssetsFetched()
+        var count = 0
+        cachedAssets?.enumerateObjects { asset, _, _ in
+            if reviewedIDs.contains(asset.localIdentifier) { count += 1 }
+        }
+        return count
     }
 
     func resetAssetCursor() {
@@ -330,6 +342,7 @@ class PhotoLibraryService: NSObject, ObservableObject, PHPhotoLibraryChangeObser
     }
 
     func getNextPhoto(excluding excludedIDs: Set<String> = []) async throws -> Photo? {
+        try Task.checkCancellation()
         ensureAssetsFetched()
 
         guard let assets = cachedAssets, totalAssetCount > 0 else {
@@ -344,31 +357,46 @@ class PhotoLibraryService: NSObject, ObservableObject, PHPhotoLibraryChangeObser
                 sizes.append(knownFileSize(for: assets.object(at: index)))
                 if index.isMultiple(of: 64) { await Task.yield() }
                 guard cachedAssets === assets, libraryRevision == revision, sortOrder == .largestFirst else {
-                    throw CancellationError()
+                    return try await getNextPhoto(excluding: excludedIDs)
                 }
             }
             sizeOrderedIndices = AssetSizeOrdering.indices(for: sizes)
             assetSizeStore.persist()
         }
 
-        var failedAssetIDs = Set<String>()
+        var consecutiveFailures = 0
 
         while let index = assetCursor.nextIndex(count: assets.count, order: sortOrder) {
             let asset = assets.object(at: sizeOrderedIndices?[index] ?? index)
 
             if sessionReviewedIDs.contains(asset.localIdentifier)
                 || excludedIDs.contains(asset.localIdentifier)
-                || failedAssetIDs.contains(asset.localIdentifier) {
+                || unavailableAssetIDs.contains(asset.localIdentifier) {
                 continue
             }
 
             do {
                 return try await loadPhoto(from: asset)
+            } catch is CancellationError {
+                throw CancellationError()
             } catch {
-                sessionReviewedIDs.insert(asset.localIdentifier)
-                failedAssetIDs.insert(asset.localIdentifier)
-                continue
+                unavailableAssetIDs.insert(asset.localIdentifier)
+                consecutiveFailures += 1
+                guard consecutiveFailures < Constants.maxConsecutiveLoadFailures else {
+                    throw PhotoLibraryError.itemsUnavailable
+                }
+                // The library or filter may have changed while the image was loading.
+                guard cachedAssets === assets else {
+                    return try await getNextPhoto(excluding: excludedIDs)
+                }
             }
+        }
+
+        guard unavailableAssetIDs.isEmpty else {
+            // Unloaded items were never reviewed, so the next attempt starts over with them.
+            unavailableAssetIDs.removeAll()
+            resetAssetCursor()
+            throw PhotoLibraryError.itemsUnavailable
         }
 
         return nil
@@ -421,48 +449,47 @@ class PhotoLibraryService: NSObject, ObservableObject, PHPhotoLibraryChangeObser
         )
 
         let options = PHImageRequestOptions()
-        options.deliveryMode = .highQualityFormat
+        options.deliveryMode = .opportunistic
         options.isNetworkAccessAllowed = true
         options.isSynchronous = false
         options.resizeMode = .fast
 
-        return try await withCheckedThrowingContinuation { continuation in
-            var hasResumed = false
+        let imageManager = imageManager
+        let holder = PreviewImageRequestHolder()
+        let preview = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<PreviewImage, Error>) in
+                let request = PreviewImageRequest(
+                    completion: { continuation.resume(with: $0) },
+                    cancelRequest: { imageManager.cancelImageRequest($0) }
+                )
+                holder.install(request)
 
-            imageManager.requestImage(
-                for: asset,
-                targetSize: targetSize,
-                contentMode: .aspectFit,
-                options: options
-            ) { image, info in
-                guard !hasResumed else { return }
-
-                let isCancelled = info?[PHImageCancelledKey] as? Bool ?? false
-                if isCancelled {
-                    hasResumed = true
-                    continuation.resume(throwing: PhotoLibraryError.loadingFailed)
-                    return
+                let requestID = imageManager.requestImage(
+                    for: asset,
+                    targetSize: targetSize,
+                    contentMode: .aspectFit,
+                    options: options
+                ) { image, info in
+                    request.receive(
+                        image: image,
+                        isDegraded: info?[PHImageResultIsDegradedKey] as? Bool ?? false,
+                        error: info?[PHImageErrorKey] as? Error
+                    )
                 }
+                request.setRequestID(requestID)
 
-                if let error = info?[PHImageErrorKey] as? Error {
-                    hasResumed = true
-                    continuation.resume(throwing: error)
-                    return
+                DispatchQueue.main.asyncAfter(deadline: .now() + Constants.fullQualityWait) {
+                    request.acceptDegradedImage()
                 }
-
-                let isDegraded = info?[PHImageResultIsDegradedKey] as? Bool ?? false
-                guard !isDegraded else { return }
-
-                guard let image else {
-                    hasResumed = true
-                    continuation.resume(throwing: PhotoLibraryError.loadingFailed)
-                    return
+                DispatchQueue.main.asyncAfter(deadline: .now() + Constants.previewTimeout) {
+                    request.timeOut()
                 }
-
-                hasResumed = true
-                continuation.resume(returning: Photo(asset: asset, image: image, fileSize: 0))
             }
+        } onCancel: {
+            holder.cancel()
         }
+
+        return Photo(asset: asset, image: preview.image, isPreviewDegraded: preview.isDegraded)
     }
 
     func fetchHighResolutionPreviewImage(for asset: PHAsset) async -> UIImage? {
