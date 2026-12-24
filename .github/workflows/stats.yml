@@ -1,0 +1,42 @@
+name: Update community stats
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/scripts/render_stats.py"
+      - ".github/workflows/stats.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stats
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Render stats
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: python3 .github/scripts/render_stats.py "$RUNNER_TEMP/stats"
+      - name: Publish to the stats branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The stats branch only ever holds the latest files, so main's history stays clean.
+          git checkout --orphan stats
+          git rm -rfq .
+          cp "$RUNNER_TEMP"/stats/* .
+          git add stats.svg stats.json
+          git commit -m "chore: update community stats"
+          git push --force origin stats
