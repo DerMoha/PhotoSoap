@@ -18,6 +18,12 @@ Photo and video cleanup for iPhone with fast swipe reviews, per-media stats, and
   <img src="screenshots-generator/public/screenshots/delete.png" width="220" alt="Delete gesture" />
 </p>
 
+## Cleaned Up So Far
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/DerMoha/PhotoSoap/stats/stats.svg" width="720" alt="Community totals: items reviewed, items deleted, and storage freed" />
+</p>
+
 ## What It Does
 
 - Review your photo and video library one item at a time.
