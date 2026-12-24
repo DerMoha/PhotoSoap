@@ -133,7 +133,7 @@ final class ReviewAccountingService: ObservableObject {
         context: ModelContext,
         mediaType: ReviewMediaType = .photo
     ) throws {
-        let challengeType = DailyChallengeType(rawValue: stats.dailyChallengeType) ?? .review
+        let challengeType = gamificationService.currentChallengeType(stats: stats)
         try gamificationService.markPhotoReviewed(id: photoID, context: context, mediaType: mediaType)
         gamificationService.processPhotoReview(
             action: .keep,
@@ -155,7 +155,7 @@ final class ReviewAccountingService: ObservableObject {
         let snapshot = makeSnapshot(for: [photoID], stats: stats, context: context)
         guard !snapshot.reviewedPhotoIDs.contains(photoID) else { return snapshot }
 
-        let challengeType = DailyChallengeType(rawValue: stats.dailyChallengeType) ?? .review
+        let challengeType = gamificationService.currentChallengeType(stats: stats)
         try gamificationService.markPhotoReviewed(id: photoID, context: context, mediaType: mediaType)
         gamificationService.processPhotoReview(
             action: .delete,
@@ -175,7 +175,7 @@ final class ReviewAccountingService: ObservableObject {
         context: ModelContext,
         mediaType: ReviewMediaType = .photo
     ) throws {
-        let challengeType = DailyChallengeType(rawValue: stats.dailyChallengeType) ?? .review
+        let challengeType = gamificationService.currentChallengeType(stats: stats)
         try gamificationService.markPhotoReviewed(id: photoID, context: context, mediaType: mediaType)
         gamificationService.processQueuedDeletionReview(
             stats: stats,
@@ -188,7 +188,7 @@ final class ReviewAccountingService: ObservableObject {
     func prepareDeletionBatch(items: [PendingDeletionItem], stats: UserStats, context: ModelContext) throws -> ReviewAccountingSnapshot {
         let photoIDs = items.map(\.id)
         let snapshot = makeSnapshot(for: photoIDs, stats: stats, context: context)
-        let challengeType = DailyChallengeType(rawValue: stats.dailyChallengeType) ?? .review
+        let challengeType = gamificationService.currentChallengeType(stats: stats)
 
         for item in items {
             if snapshot.reviewedPhotoIDs.contains(item.id) {
@@ -223,7 +223,7 @@ final class ReviewAccountingService: ObservableObject {
         let photoIDs = Array(Set(photoIDs))
         guard !photoIDs.isEmpty else { return }
 
-        let challengeType = DailyChallengeType(rawValue: stats.dailyChallengeType) ?? .review
+        let challengeType = gamificationService.currentChallengeType(stats: stats)
         for photoID in photoIDs {
             try gamificationService.rollbackQueuedDeletionReview(
                 id: photoID,

@@ -28,7 +28,9 @@ class GamificationService: ObservableObject {
             stats.incrementDeleted(fileSize: fileSize, mediaType: mediaType)
         }
 
-        stats.updateDailyChallengeProgress(for: challengeType)
+        if challengeType != .delete || action == .delete {
+            stats.updateDailyChallengeProgress(for: challengeType)
+        }
 
         checkStreakMilestone(currentStreak: stats.currentStreak)
         checkAchievements(stats: stats, context: context)
@@ -42,8 +44,8 @@ class GamificationService: ObservableObject {
     ) {
         stats.incrementReviewed(mediaType: mediaType)
 
-        if challengeType == .review {
-            stats.updateDailyChallengeProgress(for: .review)
+        if challengeType != .delete {
+            stats.updateDailyChallengeProgress(for: challengeType)
         }
 
         checkStreakMilestone(currentStreak: stats.currentStreak)
@@ -75,14 +77,15 @@ class GamificationService: ObservableObject {
         let descriptor = FetchDescriptor<ReviewedPhoto>(predicate: #Predicate { $0.id == id })
         let reviewedPhotos = try context.fetch(descriptor)
         let mediaType = reviewedPhotos.first?.reviewMediaType ?? .photo
+        let reviewedAt = reviewedPhotos.first?.reviewDate ?? Date()
 
         for reviewedPhoto in reviewedPhotos {
             context.delete(reviewedPhoto)
         }
 
-        stats.decrementQueuedReview(mediaType: mediaType)
-        if challengeType == .review {
-            stats.decrementDailyChallengeProgress(for: .review)
+        stats.decrementQueuedReview(mediaType: mediaType, reviewedAt: reviewedAt)
+        if challengeType != .delete, Calendar.current.isDateInToday(reviewedAt) {
+            stats.decrementDailyChallengeProgress(for: challengeType)
         }
 
         removeAchievementsNoLongerMet(stats: stats, context: context)
@@ -225,6 +228,11 @@ class GamificationService: ObservableObject {
         } else {
             stats.resetDailyChallenge()
         }
+    }
+
+    func currentChallengeType(stats: UserStats) -> DailyChallengeType {
+        ensureDailyChallengeIsSet(stats: stats)
+        return DailyChallengeType(rawValue: stats.dailyChallengeType) ?? .review
     }
 
     func getCurrentDailyChallenge(stats: UserStats) -> DailyChallenge {
