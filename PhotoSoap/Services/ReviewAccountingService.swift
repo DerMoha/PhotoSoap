@@ -285,6 +285,10 @@ final class ReviewAccountingService: ObservableObject {
         gamificationService.isPhotoReviewed(id: id, context: context)
     }
 
+    func reviewedPhotoIDs(context: ModelContext) throws -> Set<String> {
+        try gamificationService.reviewedPhotoIDs(context: context)
+    }
+
     func deleteAllReviewedPhotos(context: ModelContext) throws {
         try gamificationService.deleteAllReviewedPhotos(context: context)
     }

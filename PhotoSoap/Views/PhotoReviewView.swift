@@ -69,6 +69,8 @@ struct PhotoReviewView: View {
                         Spacer()
                         loadingView
                         Spacer()
+                    } else if viewModel.isLoadFailed {
+                        loadFailedView
                     } else if viewModel.noMorePhotos {
                         ScrollView {
                             noMorePhotosView
@@ -117,10 +119,7 @@ struct PhotoReviewView: View {
                 viewModel.setStats(stats)
                 viewModel.onViewAppear()
                 viewModel.restorePendingDeletionQueueIfNeeded()
-
-                Task {
-                    await viewModel.loadInitialPhoto()
-                }
+                viewModel.startReviewIfNeeded()
             }
             .onChange(of: gamificationService.showAchievementBanner) { _, isShowing in
                 viewModel.onAchievementBannerChanged(isShowing)
@@ -470,6 +469,19 @@ struct PhotoReviewView: View {
         }
     }
 
+    private var loadFailedView: some View {
+        ContentUnavailableView {
+            Label(String(localized: "review.loadFailed.title", defaultValue: "Couldn't Load Items", table: "LocalizableReview"), systemImage: "icloud.slash")
+        } description: {
+            Text(String(localized: "error.itemsUnavailable", defaultValue: "Some items couldn't be loaded. Check your connection and try again.", table: "LocalizableShared"))
+        } actions: {
+            Button(String(localized: "review.loadFailed.retry", defaultValue: "Try Again", table: "LocalizableReview")) {
+                viewModel.retryLoading()
+            }
+            .buttonStyle(.borderedProminent)
+        }
+    }
+
     private var emptyStateView: some View {
         VStack(spacing: 16) {
             Image(systemName: emptyStateSymbolName)
@@ -670,7 +682,7 @@ struct PhotoReviewView: View {
     }
 
     private var reviewedCountSummary: String {
-        let count = viewModel.persistedReviewedIDs.count
+        let count = viewModel.reviewedCount
 
         switch viewModel.currentMediaKind {
         case .photos:

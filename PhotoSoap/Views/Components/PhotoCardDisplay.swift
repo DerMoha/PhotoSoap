@@ -9,10 +9,11 @@ struct PhotoCardDisplay: View {
     var swipeDirection: SwipeDirection?
 
     @State private var fetchedFileSize: Int64?
+    @State private var fullQualityPhoto: Photo?
 
     var body: some View {
         PhotoCard(
-            photo: photo,
+            photo: displayedPhoto,
             offset: offset,
             rotation: rotation,
             swipeProgress: swipeProgress,
@@ -29,5 +30,18 @@ struct PhotoCardDisplay: View {
                 fetchedFileSize = size
             }
         }
+        .task(id: photo.id) {
+            fullQualityPhoto = nil
+            guard photo.isPreviewDegraded else { return }
+
+            let image = await photoLibraryService.fetchHighResolutionPreviewImage(for: photo)
+            guard !Task.isCancelled, let image else { return }
+            fullQualityPhoto = Photo(asset: photo.asset, image: image, fileSize: photo.fileSize)
+        }
+    }
+
+    private var displayedPhoto: Photo {
+        guard let fullQualityPhoto, fullQualityPhoto.id == photo.id else { return photo }
+        return fullQualityPhoto
     }
 }

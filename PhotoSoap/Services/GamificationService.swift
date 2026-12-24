@@ -97,6 +97,12 @@ class GamificationService: ObservableObject {
 
     // MARK: - Review History Management
 
+    func reviewedPhotoIDs(context: ModelContext) throws -> Set<String> {
+        var descriptor = FetchDescriptor<ReviewedPhoto>()
+        descriptor.propertiesToFetch = [\.id]
+        return Set(try context.fetch(descriptor).map(\.id))
+    }
+
     func markPhotoReviewed(id: String, context: ModelContext, mediaType: ReviewMediaType = .photo) throws {
         let descriptor = FetchDescriptor<ReviewedPhoto>(predicate: #Predicate { $0.id == id })
         if (try? context.fetchCount(descriptor)) == 0 {
