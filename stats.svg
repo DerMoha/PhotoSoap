@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="130" viewBox="0 0 720 130" role="img" aria-label="0 photos &amp; videos reviewed, 0 deleted, 0 MB freed up">
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-anchor: middle; }
+.value { font-size: 34px; font-weight: 700; fill: #2f6bea; }
+.label { font-size: 14px; fill: #59636e; }
+.date { font-size: 11px; fill: #818b98; }
+@media (prefers-color-scheme: dark) { .value { fill: #7aa5ff; } .label { fill: #9198a1; } }
+</style>
+<text class="value" x="120" y="58">0</text><text class="label" x="120" y="84">photos &amp; videos reviewed</text><text class="value" x="360" y="58">0</text><text class="label" x="360" y="84">deleted</text><text class="value" x="600" y="58">0 MB</text><text class="label" x="600" y="84">freed up</text>
+<text class="date" x="360" y="116">Shared voluntarily by PhotoSoap users · updated 2026-12-26</text>
+</svg>
